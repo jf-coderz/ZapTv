@@ -353,7 +353,7 @@ document.querySelectorAll(".dock [data-tab]").forEach(b => b.addEventListener("c
 })();
 
 /* ---------- Canais ---------- */
-const CH_KEY = "zaptv.canais.v3", UC_KEY = "zaptv.uc";
+const CH_KEY = "zaptv.canais.v3", UC_KEY = "zaptv.uc", LIVE_KEY = "zaptv.live";
 const L = (name, handle, cat, id) => ({name, type: "yt-live", handle, cat, ...(id ? {id} : {})});
 const DEFAULTS = [
   L("CNN Brasil", "@CNNbrasil", "Brasil", "UCvdwhh_fDyWccR42-rReZLw"),
@@ -415,6 +415,23 @@ async function resolveHandle(handle){
   if(!id){ const e = new Error("notfound"); e.code = "notfound"; throw e; }
   cache[k] = id; store.set(UC_KEY, cache);
   return id;
+}
+/* Acha a transmissão ao vivo que pode ser exibida aqui (a API só devolve vídeos que permitem embed) */
+async function findLive(uc, force){
+  const key = store.get(YT_KEY, "");
+  if(!key) return "";
+  const cache = store.get(LIVE_KEY, {}), hit = cache[uc];
+  if(!force && hit && Date.now() - hit.t < 3600e3) return hit.v;
+  let r, j;
+  try{
+    r = await fetch("https://www.googleapis.com/youtube/v3/search?" + new URLSearchParams({part: "id", channelId: uc, eventType: "live", type: "video", videoEmbeddable: "true", maxResults: "1", key}));
+    j = await r.json();
+  }catch(e){ return ""; }
+  if(!r.ok) return "";
+  const v = j.items && j.items[0] && j.items[0].id && j.items[0].id.videoId;
+  if(!v){ const e = new Error("nolive"); e.code = "nolive"; throw e; }
+  cache[uc] = {v, t: Date.now()}; store.set(LIVE_KEY, cache);
+  return v;
 }
 function parseLink(raw){
   const s = raw.trim(); let m;
@@ -507,7 +524,7 @@ function stageMsg(text, actions){
   b.hidden = false;
   player.hidden = true;
 }
-function tune(i){
+function tune(i, force){
   const n = chs.length;
   if(!n) return;
   i = ((i % n) + n) % n;
@@ -526,22 +543,48 @@ function tune(i){
   player.hidden = true;
   $("smsg").hidden = true;
   const mine = ++tuneSeq;
+  playing = null;
   loadT = setTimeout(async () => {
+    let uc = "";
+    const openYt = ["Abrir no YouTube", () => window.open("https://www.youtube.com/" + (uc ? "channel/" + uc + "/live" : ""), "_blank")];
+    const next = ["Pular canal", () => tune(cur + 1)];
     try{
-      const id = c.id || (c.handle ? await resolveHandle(c.handle) : "");
+      uc = c.id || (c.handle ? await resolveHandle(c.handle) : "");
+      const vid = c.type === "yt-live" && uc ? await findLive(uc, force) : "";
       if(mine !== tuneSeq) return;
-      player.src = srcOf(c, id); player.hidden = false;
+      playing = {c, uc, vid, retried: !!force};
+      player.src = vid ? srcOf({type: "yt-video"}, vid) : srcOf(c, uc);
+      player.hidden = false;
     }catch(e){
       if(mine !== tuneSeq) return;
-      const next = ["Pular canal", () => tune(cur + 1)];
       if(e.code === "nokey") stageMsg("Para ativar canais por @nome, o ZapTV precisa da sua chave do YouTube (ela só traduz o @nome em ID, uma vez por canal).", [["Colocar chave", openSheet, true], next]);
       else if(e.code === "notfound") stageMsg("Não achei " + c.handle + " no YouTube. Remova o canal ou troque pelo link dele.", [next]);
-      else if(e.code === "quotaExceeded") stageMsg("A cota diária da chave acabou. Volte amanhã ou use canais já resolvidos.", [next]);
+      else if(e.code === "nolive") stageMsg(c.name + " não tem transmissão ao vivo que possa ser exibida aqui agora. Ele pode estar fora do ar ou ter bloqueado a exibição fora do YouTube.", [openYt, next]);
+      else if(e.code === "quotaExceeded") stageMsg("A cota diária da chave acabou. Volte amanhã.", [next]);
       else if(e instanceof TypeError) stageMsg("Sem conexão com o YouTube. No preview do Claude a rede externa é bloqueada: abra o arquivo no navegador.", [next]);
       else stageMsg("Não consegui abrir este canal: " + e.message, [next]);
     }
   }, 450);
 }
+/* Erros do player do YouTube: tenta achar outra transmissão uma vez; se não der, explica */
+let playing = null;
+function onYtError(code){
+  const p = playing;
+  if(!p || tab !== "canais") return;
+  if(p.vid && !p.retried){
+    p.retried = true;
+    const cache = store.get(LIVE_KEY, {}); delete cache[p.uc]; store.set(LIVE_KEY, cache);
+    tune(cur, true);
+    return;
+  }
+  stageMsg("O YouTube não deixou tocar " + p.c.name + " aqui (erro " + code + "). Ele pode não estar ao vivo agora ou ter bloqueado a exibição em outros sites.",
+    [["Abrir no YouTube", () => window.open("https://www.youtube.com/" + (p.uc ? "channel/" + p.uc + "/live" : ""), "_blank"), true], ["Pular canal", () => tune(cur + 1)]]);
+}
+addEventListener("message", ev => {
+  if(ev.origin !== "https://www.youtube.com") return;
+  let d; try{ d = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data; }catch(e){ return; }
+  if(d && d.event === "onError") onYtError(d.info);
+});
 function pick(i){ if(i !== cur) tune(i); enter(); }
 
 /* Tela cheia: clicar no fundo ou no nome do canal */
@@ -566,7 +609,9 @@ function exit(){
   setMuted(true);
 }
 document.addEventListener("fullscreenchange", () => { if(!document.fullscreenElement && immersive) exit(); });
-player.addEventListener("load", () => { if(!muted) setTimeout(() => { ytCmd("unMute"); ytCmd("setVolume", [100]); }, 900); });
+player.addEventListener("load", () => {
+  try{ player.contentWindow.postMessage(JSON.stringify({event: "listening", id: 1, channel: "widget"}), "*"); }catch(e){}
+  if(!muted) setTimeout(() => { ytCmd("unMute"); ytCmd("setVolume", [100]); }, 900); });
 $("bgtap").addEventListener("click", () => { immersive ? showHud() : enter(); });
 $("v-canais").addEventListener("pointermove", () => { if(immersive) showHud(); });
 for(const [id, fn] of [["prev", () => tune(cur - 1)], ["next", () => tune(cur + 1)], ["hprev", () => { tune(cur - 1); showHud(); }],
