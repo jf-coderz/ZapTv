@@ -108,6 +108,13 @@ body:not(.hud-on) .hud .btn{pointer-events:none}
 .chip[aria-pressed=true]{background:var(--txt);color:#10131c;border-color:var(--txt)}
 .status{color:var(--mut);font-size:14px;margin:14px 0 0;min-height:21px}
 .status.err{color:#ff9a9a}
+.shelf{margin-top:26px}
+.shelf h3{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 10px;font-size:20px}
+.shelf h3 button{font-size:14px;color:var(--mut);font-weight:500;background:none;border:0;padding:4px 0}
+.row{display:flex;gap:14px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x proximity;scrollbar-width:none}
+.row::-webkit-scrollbar{display:none}
+.row .card{flex:0 0 min(230px,62vw);scroll-snap-align:start}
+.row .sk{flex:0 0 min(230px,62vw);aspect-ratio:16/9;border-radius:14px;background:rgba(255,255,255,.06)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:20px 18px;margin-top:16px}
 .card{display:block;padding:0;border:0;background:none;text-align:left;min-width:0}
 .thumb{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(135deg,var(--g1),var(--g2))}
@@ -188,7 +195,7 @@ section.in-l{animation:in-l .38s cubic-bezier(.2,.8,.3,1)}
   <section id="v-filmes" aria-label="Filmes" hidden>
     <h2>Filmes completos,<br>de graça.</h2>
     <form class="search" id="sform" role="search">
-      <input id="q" type="search" placeholder="Buscar filme (ex.: comédia dublado)" aria-label="Buscar filme">
+      <input id="q" type="search" placeholder="Buscar filme (ex.: Mazzaropi, Rocky)" aria-label="Buscar filme">
       <button class="btn main" type="submit">Buscar</button>
     </form>
     <div class="chips" id="chips" role="group" aria-label="Categorias"></div>
@@ -202,6 +209,7 @@ section.in-l{animation:in-l .38s cubic-bezier(.2,.8,.3,1)}
       <button class="btn main" id="setup-btn">Colocar minha chave</button>
     </div>
     <p class="status" id="status" role="status"></p>
+    <div id="home"></div>
     <div class="grid" id="grid"></div>
     <button class="btn more" id="more" hidden>Carregar mais</button>
     <h3>Domínio público (Internet Archive)</h3>
@@ -644,13 +652,16 @@ function removeCh(i){
 /* ---------- Filmes ---------- */
 const YT_KEY = "zaptv.ytkey";
 const CATS = [
-  ["Em alta", "filme completo dublado"], ["Dublado", "filme completo dublado em português"],
-  ["Legendado", "filme completo legendado"], ["Nacionais", "filme brasileiro completo"],
-  ["Comédia", "comédia filme completo dublado"], ["Ação", "ação filme completo dublado"],
-  ["Terror", "terror filme completo dublado"], ["Ficção científica", "ficção científica filme completo"],
-  ["Faroeste", "faroeste filme completo dublado"], ["Clássicos", "clássico filme completo"],
-  ["Infantil", "filme infantil completo dublado"], ["Documentário", "documentário completo"]
+  ["Início", ""], ["Dublados", "filme completo dublado em português"],
+  ["Ação", "filme de ação completo dublado em português"], ["Comédia", "filme de comédia completo dublado em português"],
+  ["Terror", "filme de terror completo dublado em português"], ["Aventura", "filme de aventura completo dublado em português"],
+  ["Romance", "filme de romance completo dublado em português"], ["Ficção científica", "ficção científica filme completo dublado em português"],
+  ["Drama", "filme de drama completo dublado em português"], ["Faroeste", "faroeste filme completo dublado em português"],
+  ["Animação", "animação filme completo dublado em português"], ["Infantil", "filme infantil completo dublado em português"],
+  ["Clássicos", "clássico filme completo dublado em português"], ["Nacionais", "filme brasileiro completo nacional"],
+  ["Documentário", "documentário completo dublado em português"], ["Legendado", "filme completo legendado em português"]
 ];
+const SHELVES = CATS.slice(1, 14);
 const PUBLIC_DOMAIN = [
   {title: "A Noite dos Mortos-Vivos (1968)", id: "night_of_the_living_dead"},
   {title: "Plan 9 from Outer Space (1959)", id: "Plan_9_from_Outer_Space_1959"},
@@ -684,6 +695,20 @@ function renderPD(){
 }
 function setStatus(msg, err){ const s = $("status"); s.textContent = msg || ""; s.className = "status" + (err ? " err" : ""); }
 
+function toItem(v){
+  return {
+    title: decode(v.snippet.title), sub: decode(v.snippet.channelTitle),
+    img: v.snippet.thumbnails && (v.snippet.thumbnails.high || v.snippet.thumbnails.medium || {}).url,
+    src: "https://www.youtube.com/embed/" + v.id.videoId + "?autoplay=1&rel=0",
+    href: "https://www.youtube.com/watch?v=" + v.id.videoId
+  };
+}
+function dubFirst(items){
+  const bad = /trailer|trailer|teaser|resumo|react|cena\b|clipe/i;
+  const ok = items.filter(v => !bad.test(v.snippet.title));
+  const dub = v => /dublad/i.test(v.snippet.title + " " + (v.snippet.description || "")) ? 0 : 1;
+  return ok.map((v, i) => [v, i]).sort((x, y) => dub(x[0]) - dub(y[0]) || x[1] - y[1]).map(x => x[0]);
+}
 async function ytSearch(q, token, asMovie){
   const key = store.get(YT_KEY, "");
   const p = new URLSearchParams({part: "snippet", type: "video", videoEmbeddable: "true", videoDuration: "long",
@@ -703,19 +728,15 @@ async function runSearch(q, more){
   $("setup").hidden = true;
   if(fState.loading) return;
   fState.loading = true;
+  $("home").hidden = true;
   if(!more){ $("grid").textContent = ""; fState.token = ""; fState.q = q; }
   setStatus("Buscando…");
   try{
     let j = await ytSearch(q, more ? fState.token : "", true);
     if(!more && !(j.items || []).length) j = await ytSearch(q, "", false);
-    const items = j.items || [];
+    const items = dubFirst(j.items || []);
     fState.token = j.nextPageToken || "";
-    items.forEach(v => $("grid").append(card({
-      title: decode(v.snippet.title), sub: decode(v.snippet.channelTitle),
-      img: v.snippet.thumbnails && (v.snippet.thumbnails.high || v.snippet.thumbnails.medium || {}).url,
-      src: "https://www.youtube.com/embed/" + v.id.videoId + "?autoplay=1&rel=0",
-      href: "https://www.youtube.com/watch?v=" + v.id.videoId
-    })));
+    items.forEach(v => $("grid").append(card(toItem(v))));
     $("more").hidden = !fState.token;
     setStatus(items.length || more ? "" : "Nada encontrado. Tente outras palavras, como o nome do filme.");
   }catch(e){
@@ -727,13 +748,52 @@ async function runSearch(q, more){
   }
   fState.loading = false;
 }
+const SH_KEY = "zaptv.prateleiras.v1";
+async function fillShelf(label, q, row){
+  const cache = store.get(SH_KEY, {}), hit = cache[label];
+  let items;
+  if(hit && Date.now() - hit.t < 12 * 3600e3) items = hit.v;
+  else{
+    let j = await ytSearch(q, "", true);
+    if(!(j.items || []).length) j = await ytSearch(q, "", false);
+    items = dubFirst(j.items || []).map(toItem);
+    cache[label] = {t: Date.now(), v: items}; store.set(SH_KEY, cache);
+  }
+  row.textContent = "";
+  items.forEach(it => row.append(card(it)));
+  if(!items.length) row.append(h("span", {class: "ch"}, "Nada por aqui agora."));
+}
+function renderHome(){
+  const home = $("home");
+  home.hidden = false; home.textContent = "";
+  $("grid").textContent = ""; $("more").hidden = true;
+  if(!store.get(YT_KEY, "")){ $("setup").hidden = false; setStatus(""); return; }
+  $("setup").hidden = true; setStatus("");
+  const io = "IntersectionObserver" in window ? new IntersectionObserver(es => es.forEach(en => {
+    if(!en.isIntersecting) return;
+    io.unobserve(en.target);
+    const f = en.target._fill;
+    f().catch(e => {
+      en.target.textContent = "";
+      if(e.reason === "quotaExceeded") setStatus("A cota diária da sua chave acabou. Volte amanhã.", true);
+      else setStatus("Erro ao carregar: " + (e.reason || e.message), true);
+    });
+  }), {rootMargin: "300px"}) : null;
+  SHELVES.forEach(([label, q], i) => {
+    const row = h("div", {class: "row"}, h("div", {class: "sk"}), h("div", {class: "sk"}), h("div", {class: "sk"}));
+    row._fill = () => fillShelf(label, q, row);
+    const more = h("button", {type: "button", onclick: () => $("chips").children[i + 1].click()}, "Ver tudo");
+    home.append(h("section", {class: "shelf"}, h("h3", {}, h("span", {}, label), more), row));
+    if(io) io.observe(row); else row._fill();
+  });
+}
 function renderChips(){
   const box = $("chips");
   CATS.forEach(([label, q], i) => box.append(h("button", {class: "chip", "aria-pressed": "false", type: "button", onclick: ev => {
     box.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", "false"));
     ev.currentTarget.setAttribute("aria-pressed", "true");
     $("q").value = "";
-    runSearch(q, false);
+    if(!q) renderHome(); else runSearch(q, false);
   }}, label)));
 }
 function initFilmes(){
@@ -747,7 +807,7 @@ $("sform").addEventListener("submit", e => {
   const q = $("q").value.trim();
   if(!q) return;
   $("chips").querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", "false"));
-  runSearch(q + " filme completo", false);
+  runSearch(q + (/legendad/i.test(q) ? " filme completo" : " filme completo dublado em português"), false);
 });
 $("more").addEventListener("click", () => runSearch(fState.q, true));
 $("setup-btn").addEventListener("click", openSheet);
