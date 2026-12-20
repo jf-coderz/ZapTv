@@ -84,6 +84,8 @@ h3{font:700 22px/1.2 "Bricolage Grotesque",sans-serif;letter-spacing:-.02em;marg
 .top,.guide,.info,.scrim,.note{transition:opacity .35s}
 body.immersive .top,body.immersive .dock,body.immersive .guide,body.immersive .info,body.immersive .scrim,body.immersive .note{opacity:0;pointer-events:none}
 body.immersive .osd{top:24px;left:28px}
+body.rot #v-canais{inset:auto;top:0;left:0;width:100vh;height:100vw;width:100dvh;height:100dvw;transform-origin:top left;transform:translateX(100vw) rotate(90deg);transform:translateX(100dvw) rotate(90deg)}
+body.rot .bg iframe{width:max(100vh,177.78vw);height:max(100vw,56.25vh);width:max(100dvh,177.78dvw);height:max(100dvw,56.25dvh)}
 body.immersive:not(.hud-on) .bgtap{cursor:none}
 .hud{display:none;position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .3s}
 body.immersive .hud{display:block}
@@ -226,7 +228,7 @@ section.in-l{animation:in-l .38s cubic-bezier(.2,.8,.3,1)}
     <div class="chnav"><button class="btn" id="prev" aria-label="Canal anterior">‹</button><button class="btn" id="next" aria-label="Próximo canal">›</button><span>Clique na tela para abrir em tela cheia</span></div>
   </div>
   <div class="hud">
-    <div class="hudtop"><button class="btn" id="hmute">Ativar som</button><button class="btn" id="hexit">Sair</button></div>
+    <div class="hudtop"><button class="btn" id="hrot">Girar</button><button class="btn" id="hmute">Ativar som</button><button class="btn" id="hexit">Sair</button></div>
     <div class="hudbot"><button class="btn" id="hprev" aria-label="Canal anterior">‹ CH</button><button class="btn" id="hnext" aria-label="Próximo canal">CH ›</button></div>
   </div>
 </section>
@@ -599,14 +601,17 @@ function enter(){
   if(immersive) return;
   immersive = true;
   document.body.classList.add("immersive");
-  try{ const p = $("v-canais").requestFullscreen && $("v-canais").requestFullscreen({navigationUI: "hide"}); if(p && p.catch) p.catch(() => {}); }catch(e){}
+  try{ const de = document.documentElement; const p = de.requestFullscreen && de.requestFullscreen({navigationUI: "hide"}); if(p && p.catch) p.catch(() => {}); }catch(e){}
+  if(innerHeight > innerWidth) document.body.classList.add("rot");
+  try{ screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape").catch(() => {}); }catch(e){}
   setMuted(false);
   showHud();
 }
 function exit(){
   if(!immersive) return;
   immersive = false;
-  document.body.classList.remove("immersive", "hud-on");
+  document.body.classList.remove("immersive", "hud-on", "rot");
+  try{ screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); }catch(e){}
   if(document.fullscreenElement){ try{ document.exitFullscreen().catch(() => {}); }catch(e){} }
   setMuted(true);
 }
@@ -617,7 +622,7 @@ player.addEventListener("load", () => {
 $("bgtap").addEventListener("click", () => { immersive ? showHud() : enter(); });
 $("v-canais").addEventListener("pointermove", () => { if(immersive) showHud(); });
 for(const [id, fn] of [["prev", () => tune(cur - 1)], ["next", () => tune(cur + 1)], ["hprev", () => { tune(cur - 1); showHud(); }],
-  ["hnext", () => { tune(cur + 1); showHud(); }], ["hexit", exit], ["hmute", () => { setMuted(!muted); showHud(); }]]) $(id).addEventListener("click", fn);
+  ["hnext", () => { tune(cur + 1); showHud(); }], ["hexit", exit], ["hrot", () => { document.body.classList.toggle("rot"); showHud(); }], ["hmute", () => { setMuted(!muted); showHud(); }]]) $(id).addEventListener("click", fn);
 
 function startPreview(){ if(cur >= 0) return; tune(Math.min(Number(store.get("zaptv.last", 0)) || 0, chs.length - 1)); }
 function stopPreview(){
@@ -838,11 +843,6 @@ if(self.claude){
 }
 aura("zaptv");
 renderChips(); renderPD(); renderRail(); startPreview();
-
-/* App instalável: registra o service worker só em http(s) */
-if("serviceWorker" in navigator && /^https?:$/.test(location.protocol)){
-  addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
-}
 </script>
 </body>
 </html>
