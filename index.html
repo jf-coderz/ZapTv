@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ZapTV</title>
+<meta name="claude:search" content="ZapTV é um site de TV e cinema grátis: uma aba de canais ao vivo com zapping (setas, número, botões) e uma aba de filmes completos buscados no YouTube e no Internet Archive, tocados dentro da própria página. Uma barra flutuante de vidro fosco no rodapé troca entre Canais e Filmes. O fundo muda de cor conforme o canal ou filme. Parecido com um app de streaming gratuito.">
+<meta name="theme-color" content="#070a14">
+<meta name="description" content="ZapTV: canais ao vivo e filmes grátis num só lugar.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ZapTV">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+@property --a{syntax:"<color>";inherits:true;initial-value:#1b2a6b}
+@property --b{syntax:"<color>";inherits:true;initial-value:#6d2a6e}
+@property --c{syntax:"<color>";inherits:true;initial-value:#0e3a4a}
+:root{--ink:#070a14;--txt:#eef2f8;--mut:rgba(238,242,248,.62);--amber:#ffb454;--line:rgba(255,255,255,.14);--glass:linear-gradient(135deg,rgba(255,255,255,.2),rgba(255,255,255,.06));--r:26px}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;min-height:100vh;background:var(--ink);color:var(--txt);font:400 16px/1.5 Figtree,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body.lock{overflow:hidden}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+.aura{position:fixed;inset:-25%;z-index:-1;filter:blur(90px) saturate(1.35);background:radial-gradient(38% 38% at 18% 22%,var(--a),transparent 72%),radial-gradient(42% 42% at 82% 28%,var(--b),transparent 72%),radial-gradient(52% 46% at 50% 96%,var(--c),transparent 72%);transition:--a 1.4s ease,--b 1.4s ease,--c 1.4s ease}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 20px calc(130px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.mark{font:800 26px/1 "Bricolage Grotesque",sans-serif;font-stretch:80%;letter-spacing:-.04em}
+.mark i{font-style:normal;color:var(--amber)}
+.iconbtn{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.iconbtn:hover{background:rgba(255,255,255,.22)}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.note{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;margin-bottom:16px;border-radius:16px;background:rgba(255,180,84,.12);border:1px solid rgba(255,180,84,.35);font-size:14px}
+.note button{margin-left:auto;background:none;border:0;color:var(--mut);padding:0 4px}
+h2{font:800 clamp(34px,6vw,64px)/.98 "Bricolage Grotesque",sans-serif;font-stretch:78%;letter-spacing:-.035em;margin:6px 0 18px}
+h3{font:700 22px/1.2 "Bricolage Grotesque",sans-serif;letter-spacing:-.02em;margin:34px 0 14px}
+
+/* Canais */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.1);font-weight:600}
+.btn:hover{background:rgba(255,255,255,.18)}
+.btn.main{background:var(--amber);border-color:var(--amber);color:#1c1200}
+.btn.main:hover{background:#ffc47d}
+.now{margin-right:auto;min-width:0}
+.now b{display:block;font:700 24px/1.1 "Bricolage Grotesque",sans-serif;letter-spacing:-.02em}
+.now span{color:var(--mut);font-size:14px}
+:root{--gw:min(290px,46vw)}
+#v-canais{position:fixed;inset:0;z-index:1;overflow:hidden}
+#v-canais.in-r,#v-canais.in-l{animation:fadein .35s ease}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.bg{position:absolute;inset:0;overflow:hidden}
+.bg iframe{position:absolute;left:50%;top:50%;width:max(100vw,177.78vh);height:max(100vh,56.25vw);transform:translate(-50%,-50%);border:0;pointer-events:none;background:#000}
+#v-canais canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;display:none;pointer-events:none}
+.scrim{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(4,6,12,.9) 0,rgba(4,6,12,.58) 24%,transparent 52%),linear-gradient(0deg,rgba(4,6,12,.92) 0,rgba(4,6,12,.4) 30%,transparent 58%),linear-gradient(180deg,rgba(4,6,12,.7),transparent 20%)}
+.bgtap{position:absolute;inset:0;z-index:1;width:100%;height:100%;padding:0;border:0;background:none;cursor:pointer}
+.guide{position:absolute;z-index:3;left:0;top:76px;bottom:118px;width:var(--gw);display:flex;flex-direction:column;gap:8px}
+.guide .chips{padding:0 14px 6px;flex:0 0 auto}
+.glist{overflow:auto;display:flex;flex-direction:column;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.25) transparent}
+.gi{display:grid;grid-template-columns:44px 1fr;align-items:center;text-align:left;padding:10px 14px 10px 15px;border:0;border-left:3px solid transparent;background:transparent;color:rgba(238,242,248,.72);flex:0 0 auto}
+.gi:hover{background:rgba(255,255,255,.09);color:#fff}
+.gi[aria-current=true]{background:linear-gradient(90deg,rgba(255,180,84,.3),rgba(255,180,84,.03));border-left-color:var(--amber);color:#fff}
+.gi .n{font:700 15px ui-monospace,monospace;color:var(--amber)}
+.gi .t{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gi.add{color:var(--mut)}
+.info{position:absolute;z-index:3;left:calc(var(--gw) + 36px);right:24px;bottom:122px;pointer-events:none;text-shadow:0 2px 18px rgba(0,0,0,.6)}
+.live{display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:999px;font-weight:700;font-size:13px;background:rgba(255,60,60,.2);border:1px solid rgba(255,90,90,.5)}
+.live i{width:8px;height:8px;border-radius:50%;background:#ff4d4d;box-shadow:0 0 10px #ff4d4d}
+.big{display:flex;align-items:baseline;gap:16px;margin-top:10px;min-width:0}
+.big span{font:800 clamp(40px,7vw,84px)/1 "Bricolage Grotesque",sans-serif;font-stretch:78%;letter-spacing:-.04em;color:var(--amber)}
+.big b{font:800 clamp(30px,5.2vw,64px)/1.05 "Bricolage Grotesque",sans-serif;font-stretch:80%;letter-spacing:-.035em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;text-shadow:none}
+.info p{margin:6px 0 0;color:rgba(238,242,248,.82);font-size:16px}
+.chnav{display:flex;align-items:center;gap:10px;margin-top:14px;pointer-events:auto;color:var(--mut);font-size:14px;flex-wrap:wrap}
+.chnav .btn{padding:6px 18px;font-size:22px;line-height:1.1}
+.osd{position:absolute;z-index:3;top:84px;left:calc(var(--gw) + 36px);pointer-events:none;opacity:0;transition:opacity .25s;font:700 clamp(30px,6vw,68px)/1 ui-monospace,Menlo,Consolas,monospace;color:#8dffa0;text-shadow:0 0 10px #2f6,2px 2px 0 #000}
+.osd.on{opacity:1}
+.osd small{display:block;margin-top:6px;font-size:clamp(12px,2vw,20px);color:#e2ffe7}
+.stagemsg{position:absolute;inset:0;z-index:2;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;padding:24px 24px 24px calc(var(--gw) + 24px);background:rgba(0,0,0,.82)}
+.top,.guide,.info,.scrim,.note{transition:opacity .35s}
+body.immersive .top,body.immersive .dock,body.immersive .guide,body.immersive .info,body.immersive .scrim,body.immersive .note{opacity:0;pointer-events:none}
+body.immersive .osd{top:24px;left:28px}
+body.immersive:not(.hud-on) .bgtap{cursor:none}
+.hud{display:none;position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .3s}
+body.immersive .hud{display:block}
+body.hud-on .hud{opacity:1}
+.hud .btn{pointer-events:auto;background:rgba(20,24,36,.6);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+body:not(.hud-on) .hud .btn{pointer-events:none}
+.hudtop{position:absolute;top:18px;right:18px;display:flex;gap:10px}
+.hudbot{position:absolute;bottom:28px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
+.top{position:relative;z-index:6}
+.note{position:relative;z-index:6}
+@media(max-width:700px){:root{--gw:min(230px,62vw)}.guide{bottom:330px}.info{left:18px;bottom:112px}.osd{left:auto;right:18px;top:84px;text-align:right}.stagemsg{padding-left:24px}}
+
+/* Filmes */
+.search{display:flex;gap:10px;padding:8px;border-radius:999px;background:var(--glass);border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);max-width:720px}
+.search input{flex:1;min-width:0;background:none;border:0;padding:0 16px;outline:0;font-size:17px}
+.search input::placeholder{color:var(--mut)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:16px 0 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;padding:8px 16px;border-radius:999px;background:rgba(255,255,255,.07);border:1px solid var(--line);font-weight:500;font-size:14px}
+.chip[aria-pressed=true]{background:var(--txt);color:#10131c;border-color:var(--txt)}
+.status{color:var(--mut);font-size:14px;margin:14px 0 0;min-height:21px}
+.status.err{color:#ff9a9a}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:20px 18px;margin-top:16px}
+.card{display:block;padding:0;border:0;background:none;text-align:left;min-width:0}
+.thumb{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:linear-gradient(135deg,var(--g1),var(--g2))}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb .pl{position:absolute;right:10px;bottom:10px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.22);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.35);opacity:0;transform:scale(.9);transition:opacity .2s,transform .2s}
+.card:hover .pl,.card:focus-visible .pl{opacity:1;transform:none}
+.card .tt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:10px;font-weight:600;line-height:1.3}
+.card .ch{display:block;color:var(--mut);font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .tag{position:absolute;left:10px;top:10px;padding:2px 10px;border-radius:999px;background:rgba(0,0,0,.5);font-size:12px}
+.more{display:block;margin:26px auto 0}
+.setup{padding:22px;border-radius:var(--r);background:var(--glass);border:1px solid var(--line);max-width:720px;margin-top:18px}
+.setup b{font:700 20px "Bricolage Grotesque",sans-serif;letter-spacing:-.02em}
+.setup ol{color:var(--mut);padding-left:20px;margin:10px 0 16px}
+
+/* Dock */
+.dock{position:fixed;z-index:60;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));display:flex;gap:4px;padding:6px;border-radius:999px;background:var(--glass);border:1px solid rgba(255,255,255,.3);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);box-shadow:0 14px 44px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.08)}
+.dock button{position:relative;display:flex;align-items:center;padding:12px 16px;border:0;border-radius:999px;background:transparent;color:var(--mut);font-weight:600;white-space:nowrap;transition:padding .45s cubic-bezier(.3,1.25,.5,1),background-color .35s,color .3s,box-shadow .35s}
+.dock button:hover{color:#fff}
+.dock button .lb{display:block;max-width:0;opacity:0;margin-left:0;overflow:hidden;transform:translateX(-6px);transition:max-width .45s cubic-bezier(.3,1.25,.5,1),margin-left .45s cubic-bezier(.3,1.25,.5,1),opacity .3s,transform .45s cubic-bezier(.3,1.25,.5,1)}
+.dock button[aria-selected=true]{padding:12px 22px 12px 18px;color:#fff;background:rgba(255,255,255,.24);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 2px 10px rgba(0,0,0,.25)}
+.dock button[aria-selected=true] .lb{max-width:90px;opacity:1;margin-left:9px;transform:none;transition-delay:0s,0s,.08s,0s}
+.dock button[aria-selected=true] svg{animation:pop .5s cubic-bezier(.3,1.6,.5,1)}
+@keyframes pop{0%{transform:scale(.7)}100%{transform:scale(1)}}
+
+
+.dock{touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;transition:scale .3s cubic-bezier(.3,1.4,.5,1),opacity .35s}
+.dock.drag{scale:1.06;cursor:grabbing}
+.dock .fx{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
+.glint{position:absolute;top:-30%;left:0;width:92px;height:160%;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.6),rgba(255,255,255,.14) 62%,transparent);mix-blend-mode:screen;filter:blur(2px);opacity:0;transition:opacity .25s}
+.dock.drag .glint{opacity:1}
+.streak{position:absolute;top:0;bottom:0;left:0;width:55%;background:linear-gradient(100deg,transparent 15%,rgba(255,255,255,.6) 50%,transparent 85%);mix-blend-mode:screen;opacity:0;transform:translateX(-130%) skewX(-18deg)}
+.streak.go-r{animation:sw-r .7s ease-out}
+.streak.go-l{animation:sw-l .7s ease-out}
+@keyframes sw-r{0%{transform:translateX(-130%) skewX(-18deg);opacity:0}25%{opacity:1}100%{transform:translateX(230%) skewX(-18deg);opacity:0}}
+@keyframes sw-l{0%{transform:translateX(230%) skewX(-18deg);opacity:0}25%{opacity:1}100%{transform:translateX(-130%) skewX(-18deg);opacity:0}}
+section.in-r{animation:in-r .38s cubic-bezier(.2,.8,.3,1)}
+section.in-l{animation:in-l .38s cubic-bezier(.2,.8,.3,1)}
+@keyframes in-r{from{opacity:0;transform:translateX(36px)}to{opacity:1;transform:none}}
+@keyframes in-l{from{opacity:0;transform:translateX(-36px)}to{opacity:1;transform:none}}
+
+/* Teatro e ajustes */
+.theater{position:fixed;inset:0;z-index:50;background:rgba(5,7,14,.78);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);display:flex;flex-direction:column;align-items:center;padding:18px 20px calc(110px + env(safe-area-inset-bottom));overflow:auto}
+.theater[hidden],.sheet[hidden],[hidden]{display:none!important}
+.th-bar{width:min(1100px,100%);display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.th-bar .now{flex:1}
+.th-frame{width:min(1100px,100%);aspect-ratio:16/9;border:1px solid var(--line);border-radius:var(--r);background:#000;box-shadow:0 30px 90px rgba(0,0,0,.6)}
+.sheet{position:fixed;inset:0;z-index:70;background:rgba(5,7,14,.6);display:flex;justify-content:flex-end;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.panel{width:min(440px,100%);height:100%;overflow:auto;padding:22px;background:linear-gradient(160deg,rgba(40,48,80,.92),rgba(14,18,34,.96));border-left:1px solid var(--line)}
+.panel h4{font:700 20px "Bricolage Grotesque",sans-serif;letter-spacing:-.02em;margin:26px 0 10px}
+.panel .hd{display:flex;align-items:center;justify-content:space-between}
+.panel p,.panel li{color:var(--mut);font-size:14px}
+.panel input{width:100%;padding:11px 14px;margin-bottom:8px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.28);outline:0}
+.panel input:focus{border-color:var(--amber)}
+.row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.row span:first-child{font:700 16px ui-monospace,monospace;color:var(--amber);width:28px}
+.row span:nth-child(2){flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row button{background:none;border:0;color:var(--mut);padding:4px 8px}
+.row button:hover{color:#ff8f8f}
+@media(max-width:560px){.wrap{padding-inline:14px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="aura" id="aura" aria-hidden="true"></div>
+
+<div class="wrap">
+  <header class="top">
+    <div class="mark">zap<i>tv</i></div>
+    <button class="iconbtn" id="open-sheet" aria-label="Ajustes: chave do YouTube e canais"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>
+  </header>
+
+  <div class="note" id="note" hidden>
+    <span>Você está no preview do Claude, que bloqueia o YouTube e a busca. O visual é este, mas para assistir de verdade abra o arquivo <b>ZapTV.html</b> pelo navegador (via <code>localhost</code>) ou publique o site.</span>
+    <button id="note-x" aria-label="Fechar aviso">✕</button>
+  </div>
+
+  <!-- FILMES -->
+  <section id="v-filmes" aria-label="Filmes" hidden>
+    <h2>Filmes completos,<br>de graça.</h2>
+    <form class="search" id="sform" role="search">
+      <input id="q" type="search" placeholder="Buscar filme (ex.: comédia dublado)" aria-label="Buscar filme">
+      <button class="btn main" type="submit">Buscar</button>
+    </form>
+    <div class="chips" id="chips" role="group" aria-label="Categorias"></div>
+    <div class="setup" id="setup" hidden>
+      <b>Falta a chave do YouTube</b>
+      <ol>
+        <li>Crie um projeto em console.cloud.google.com.</li>
+        <li>Ative a "YouTube Data API v3".</li>
+        <li>Em Credenciais, crie uma chave de API (grátis).</li>
+      </ol>
+      <button class="btn main" id="setup-btn">Colocar minha chave</button>
+    </div>
+    <p class="status" id="status" role="status"></p>
+    <div class="grid" id="grid"></div>
+    <button class="btn more" id="more" hidden>Carregar mais</button>
+    <h3>Domínio público (Internet Archive)</h3>
+    <div class="grid" id="pd"></div>
+  </section>
+</div>
+
+
+<section id="v-canais" aria-label="Canais">
+  <div class="bg"><iframe id="player" title="Canal ao vivo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" hidden></iframe></div>
+  <canvas id="noise" width="192" height="108"></canvas>
+  <div class="scrim"></div>
+  <button class="bgtap" id="bgtap" aria-label="Abrir o canal em tela cheia"></button>
+  <div class="stagemsg" id="smsg" hidden></div>
+  <div class="osd" id="osd"></div>
+  <aside class="guide" aria-label="Guia de canais">
+    <div class="chips" id="catchips" role="group" aria-label="Categorias de canais"></div>
+    <div class="glist" id="glist"></div>
+  </aside>
+  <div class="info">
+    <div class="live"><i></i>Ao vivo</div>
+    <div class="big"><span id="i-n">00</span><b id="i-t">Canais</b></div>
+    <p id="i-c"></p>
+    <div class="chnav"><button class="btn" id="prev" aria-label="Canal anterior">‹</button><button class="btn" id="next" aria-label="Próximo canal">›</button><span>Clique na tela para abrir em tela cheia</span></div>
+  </div>
+  <div class="hud">
+    <div class="hudtop"><button class="btn" id="hmute">Ativar som</button><button class="btn" id="hexit">Sair</button></div>
+    <div class="hudbot"><button class="btn" id="hprev" aria-label="Canal anterior">‹ CH</button><button class="btn" id="hnext" aria-label="Próximo canal">CH ›</button></div>
+  </div>
+</section>
+
+<!-- Teatro -->
+<div class="theater" id="theater" hidden role="dialog" aria-modal="true" aria-label="Player">
+  <div class="th-bar">
+    <div class="now"><b id="th-t"></b><span id="th-s"></span></div>
+    <a class="btn" id="th-yt" href="#" target="_blank" rel="noopener" hidden>Abrir no YouTube</a>
+    <button class="btn" id="th-x">Fechar</button>
+  </div>
+  <iframe class="th-frame" id="th-frame" title="Filme" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+</div>
+
+<!-- Ajustes -->
+<div class="sheet" id="sheet" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-label="Ajustes">
+    <div class="hd"><b style="font:700 24px 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em">Ajustes</b><button class="iconbtn" id="sheet-x" aria-label="Fechar">✕</button></div>
+    <h4>Chave do YouTube</h4>
+    <p>Usada só para buscar filmes. Fica salva neste navegador. Cada busca gasta 100 dos 10.000 pontos diários da chave.</p>
+    <form id="kform"><input id="key" type="password" autocomplete="off" placeholder="Cole a chave de API" aria-label="Chave de API do YouTube"><button class="btn main" type="submit">Salvar chave</button></form>
+    <p id="kmsg"></p>
+    <h4>Canais</h4>
+    <p>Cole o @ do canal (ex.: <code>@recordnews</code>), o link do canal, o ID <code>UC…</code>, um link de transmissão ao vivo ou de filme do archive.org. Canais por @ usam a chave acima, só uma vez por canal.</p>
+    <form id="cform" autocomplete="off"><input id="cname" placeholder="Nome do canal" maxlength="40" aria-label="Nome do canal"><input id="clink" placeholder="Link ou ID" aria-label="Link ou ID do canal"><button class="btn main" type="submit">Adicionar canal</button></form>
+    <p id="cmsg"></p>
+    <div id="clist"></div>
+    <p style="margin-top:18px"><button class="btn" id="reset">Restaurar lista padrão</button></p>
+  </div>
+</div>
+
+<nav class="dock" id="dock" aria-label="Seções">
+  <button data-tab="canais" aria-selected="true" aria-label="Canais"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="3"/><path d="M8 21h8M9 3l3 3 3-3"/></svg><span class="lb">Canais</span></button>
+  <button data-tab="filmes" aria-selected="false" aria-label="Filmes"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></svg><span class="lb">Filmes</span></button>
+  <span class="fx" aria-hidden="true"><i class="glint"></i><i class="streak"></i></span>
+</nav>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+function h(tag, attrs = {}, ...kids){
+  const e = document.createElement(tag);
+  for(const [k, v] of Object.entries(attrs)){
+    if(k === "class") e.className = v;
+    else if(k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if(v !== false && v != null) e.setAttribute(k, v);
+  }
+  e.append(...kids);
+  return e;
+}
+const decode = s => new DOMParser().parseFromString(s, "text/html").documentElement.textContent;
+const hash = s => { let n = 0; for(const c of s) n = (n * 31 + c.charCodeAt(0)) | 0; return Math.abs(n); };
+
+/* Fundo que muda de cor conforme o que está passando */
+function aura(seed){
+  const n = hash(seed) % 360, a = $("aura").style;
+  a.setProperty("--a", `hsl(${n} 70% 34%)`);
+  a.setProperty("--b", `hsl(${(n + 70) % 360} 65% 32%)`);
+  a.setProperty("--c", `hsl(${(n + 160) % 360} 60% 24%)`);
+}
+
+/* ---------- Abas ---------- */
+let tab = "canais";
+function sweep(dir){
+  const st = document.querySelector(".streak");
+  st.classList.remove("go-r", "go-l");
+  void st.offsetWidth;
+  st.classList.add(dir > 0 ? "go-r" : "go-l");
+}
+function setTab(t){
+  if(t === tab) return;
+  const dir = t === "filmes" ? 1 : -1;
+  tab = t;
+  for(const n of ["canais", "filmes"]){
+    $("v-" + n).hidden = n !== t;
+    document.querySelector(`.dock [data-tab="${n}"]`).setAttribute("aria-selected", String(n === t));
+  }
+  const v = $("v-" + t);
+  v.classList.remove("in-r", "in-l");
+  void v.offsetWidth;
+  v.classList.add(dir > 0 ? "in-r" : "in-l");
+  sweep(dir);
+  if(t === "canais") startPreview(); else stopPreview();
+  if(t === "filmes") initFilmes();
+  window.scrollTo({top: 0});
+}
+document.querySelectorAll(".dock [data-tab]").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
+
+
+/* Deslizar o dedo (ou o mouse) pela barra troca de aba */
+(() => {
+  const dock = $("dock"), glint = dock.querySelector(".glint");
+  let dg = null;
+  dock.addEventListener("pointerdown", e => { if(e.button > 0) return; dg = {x0: e.clientX, id: e.pointerId, on: false}; });
+  dock.addEventListener("pointermove", e => {
+    if(!dg || e.pointerId !== dg.id) return;
+    if(!dg.on){
+      if(Math.abs(e.clientX - dg.x0) < 6) return;
+      dg.on = true;
+      try{ dock.setPointerCapture(e.pointerId); }catch(err){}
+      dock.classList.add("drag");
+    }
+    const r = dock.getBoundingClientRect();
+    const x = Math.max(0, Math.min(r.width, e.clientX - r.left));
+    glint.style.transform = `translateX(${x - 46}px)`;
+    let best = null, bd = 1e9;
+    dock.querySelectorAll("[data-tab]").forEach(b => {
+      const br = b.getBoundingClientRect(), d = Math.abs(e.clientX - (br.left + br.width / 2));
+      if(d < bd){ bd = d; best = b; }
+    });
+    if(best) setTab(best.dataset.tab);
+  });
+  const end = e => {
+    if(!dg || e.pointerId !== dg.id) return;
+    if(dg.on){ try{ dock.releasePointerCapture(e.pointerId); }catch(err){} dock.classList.remove("drag"); }
+    dg = null;
+  };
+  dock.addEventListener("pointerup", end);
+  dock.addEventListener("pointercancel", end);
+})();
+
+/* ---------- Canais ---------- */
+const CH_KEY = "zaptv.canais.v3", UC_KEY = "zaptv.uc";
+const L = (name, handle, cat, id) => ({name, type: "yt-live", handle, cat, ...(id ? {id} : {})});
+const DEFAULTS = [
+  L("CNN Brasil", "@CNNbrasil", "Brasil", "UCvdwhh_fDyWccR42-rReZLw"),
+  L("Record News", "@recordnews", "Brasil"),
+  L("SBT News", "@sbtnews", "Brasil"),
+  L("BandNews TV", "@bandnewstv", "Brasil"),
+  L("Jovem Pan News", "@jovempannews", "Brasil"),
+  L("TV Cultura", "@tvcultura", "Brasil"),
+  L("TV Brasil", "@tvbrasil", "Brasil"),
+  L("TV Brasil Internacional", "@tvbrasilinternacional", "Brasil"),
+  L("TV Senado", "@tvsenado", "Governo"),
+  L("Câmara dos Deputados", "@camaradosdeputados", "Governo"),
+  L("TV Justiça", "@tvjustica", "Governo"),
+  L("Al Jazeera English", "@aljazeeraenglish", "Mundo"),
+  L("DW News", "@dwnews", "Mundo"),
+  L("DW Español", "@dwespanol", "Mundo"),
+  L("France 24 English", "@france24_en", "Mundo"),
+  L("Euronews", "@euronews", "Mundo"),
+  L("Sky News", "@skynews", "Mundo"),
+  L("BBC News", "@bbcnews", "Mundo"),
+  L("ABC News Australia", "@abcnewsaustralia", "Mundo"),
+  L("WION", "@wion", "Mundo"),
+  L("NHK World-Japan", "@NHKWORLDJAPAN", "Mundo"),
+  L("CBS News", "@cbsnews", "Mundo"),
+  L("NBC News", "@nbcnews", "Mundo"),
+  L("ABC News", "@abcnews", "Mundo"),
+  L("Reuters", "@reuters", "Mundo"),
+  L("NASA", "@nasa", "Ciência"),
+  L("ESA", "@esa", "Ciência"),
+  L("Explore Live Nature Cams", "@explore", "Ciência"),
+  L("Lofi Girl", "@lofigirl", "Música"),
+  L("Chillhop Music", "@chillhopmusic", "Música")
+];
+let catFilter = "Todos";
+let chs = store.get(CH_KEY, null);
+if(!Array.isArray(chs) || !chs.length) chs = DEFAULTS.map(c => ({...c}));
+let tuneSeq = 0, cur = -1, prevIdx = -1, loadT = 0, noiseT = 0, noiseOff = 0, osdT = 0, bufT = 0, hudT = 0, dwellT = 0;
+let buf = "", immersive = false, muted = true;
+const player = $("player"), noise = $("noise"), osd = $("osd");
+
+function srcOf(c, liveId){
+  const id = encodeURIComponent(liveId || c.id);
+  const yt = "&autoplay=1&rel=0&controls=0&modestbranding=1&playsinline=1&iv_load_policy=3&enablejsapi=1&mute=" + (muted ? 1 : 0);
+  if(c.type === "yt-live") return "https://www.youtube.com/embed/live_stream?channel=" + id + yt;
+  if(c.type === "yt-video") return "https://www.youtube.com/embed/" + id + "?" + yt.slice(1);
+  if(c.type === "yt-list") return "https://www.youtube.com/embed/videoseries?list=" + id + yt;
+  return "https://archive.org/embed/" + id;
+}
+/* Canais por @nome: o ID (UC…) é descoberto uma vez pela API e guardado */
+async function resolveHandle(handle){
+  const cache = store.get(UC_KEY, {}), k = handle.toLowerCase();
+  if(cache[k]) return cache[k];
+  const key = store.get(YT_KEY, "");
+  if(!key){ const e = new Error("nokey"); e.code = "nokey"; throw e; }
+  const r = await fetch("https://www.googleapis.com/youtube/v3/channels?" + new URLSearchParams({part: "id", forHandle: handle, key}));
+  const j = await r.json();
+  if(!r.ok){ const e = new Error((j.error && j.error.message) || String(r.status)); e.code = j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason; throw e; }
+  const id = j.items && j.items[0] && j.items[0].id;
+  if(!id){ const e = new Error("notfound"); e.code = "notfound"; throw e; }
+  cache[k] = id; store.set(UC_KEY, cache);
+  return id;
+}
+function parseLink(raw){
+  const s = raw.trim(); let m;
+  if(!s) return null;
+  if((m = s.match(/archive\.org\/(?:details|embed)\/([^\/?#\s]+)/i))) return {type: "archive", id: m[1], cat: "Filme livre"};
+  if((m = s.match(/[?&]list=([\w-]+)/)) && !/[?&]v=/.test(s)) return {type: "yt-list", id: m[1], cat: "Playlist"};
+  if((m = s.match(/(UC[\w-]{22})/))) return {type: "yt-live", id: m[1], cat: "Ao vivo"};
+  if((m = s.match(/(?:youtube\.com\/|^)@([\w.\-]+)/))) return {type: "yt-live", handle: "@" + m[1], cat: "Ao vivo"};
+  if((m = s.match(/(?:[?&]v=|youtu\.be\/|\/live\/|\/embed\/|\/shorts\/)([\w-]{11})/))) return {type: "yt-video", id: m[1], cat: "Vídeo"};
+  if(/^[\w-]{11}$/.test(s)) return {type: "yt-video", id: s, cat: "Vídeo"};
+  return null;
+}
+function saveChs(){ store.set(CH_KEY, chs); }
+
+function ytCmd(func, args){
+  try{ player.contentWindow.postMessage(JSON.stringify({event: "command", func, args: args || []}), "*"); }catch(e){}
+}
+function setMuted(m){
+  muted = m;
+  ytCmd(m ? "mute" : "unMute");
+  if(!m) ytCmd("setVolume", [100]);
+  $("hmute").textContent = m ? "Ativar som" : "Silenciar";
+}
+
+function renderCats(){
+  const box = $("catchips");
+  box.textContent = "";
+  ["Todos", ...new Set(chs.map(c => c.cat).filter(Boolean))].forEach(c => box.append(
+    h("button", {class: "chip", type: "button", "aria-pressed": String(c === catFilter), onclick: () => { catFilter = c; renderRail(); }}, c)));
+}
+function renderRail(){
+  if(catFilter !== "Todos" && !chs.some(c => c.cat === catFilter)) catFilter = "Todos";
+  renderCats();
+  const box = $("glist");
+  box.textContent = "";
+  chs.forEach((c, i) => {
+    if(catFilter !== "Todos" && c.cat !== catFilter) return;
+    box.append(h("button", {class: "gi", type: "button", "data-i": String(i), "aria-current": String(i === cur),
+      onclick: () => pick(i),
+      onpointerenter: e => {
+        if(e.pointerType !== "mouse") return;
+        clearTimeout(dwellT);
+        dwellT = setTimeout(() => { if(!immersive && tab === "canais" && i !== cur) tune(i); }, 700);
+      },
+      onpointerleave: () => clearTimeout(dwellT)},
+      h("span", {class: "n"}, String(i + 1).padStart(2, "0")), h("span", {class: "t"}, c.name)));
+  });
+  box.append(h("button", {class: "gi add", type: "button", onclick: openSheet}, h("span", {class: "n"}, "+"), h("span", {class: "t"}, "Adicionar canal")));
+  const cl = $("clist");
+  cl.textContent = "";
+  chs.forEach((c, i) => cl.append(h("div", {class: "row"},
+    h("span", {}, String(i + 1).padStart(2, "0")), h("span", {}, c.name),
+    h("button", {onclick: () => removeCh(i), "aria-label": "Remover " + c.name}, "Remover"))));
+}
+function markCurrent(){
+  document.querySelectorAll("#glist .gi[data-i]").forEach(b => {
+    const on = Number(b.dataset.i) === cur;
+    b.setAttribute("aria-current", String(on));
+    if(on) b.scrollIntoView({block: "nearest"});
+  });
+}
+function showOsd(i){
+  osd.textContent = String(i + 1).padStart(2, "0");
+  osd.append(h("small", {}, chs[i].name));
+  osd.classList.add("on");
+  clearTimeout(osdT);
+  osdT = setTimeout(() => osd.classList.remove("on"), 2800);
+}
+function noiseOn(ms){
+  const ctx = noise.getContext("2d"), img = ctx.createImageData(noise.width, noise.height);
+  noise.style.display = "block";
+  clearInterval(noiseT);
+  const frame = () => {
+    const d = img.data;
+    for(let p = 0; p < d.length; p += 4){ d[p] = d[p+1] = d[p+2] = Math.random() * 255 | 0; d[p+3] = 255; }
+    ctx.putImageData(img, 0, 0);
+  };
+  frame();
+  noiseT = setInterval(frame, 60);
+  clearTimeout(noiseOff);
+  noiseOff = setTimeout(() => { clearInterval(noiseT); noise.style.display = "none"; }, ms);
+}
+function stageMsg(text, actions){
+  const b = $("smsg");
+  b.textContent = "";
+  b.append(h("p", {style: "margin:0;max-width:440px"}, text));
+  const row = h("div", {style: "display:flex;gap:10px;justify-content:center;flex-wrap:wrap"});
+  actions.forEach(([label, fn, main]) => row.append(h("button", {class: "btn" + (main ? " main" : ""), type: "button", onclick: fn}, label)));
+  b.append(row);
+  b.hidden = false;
+  player.hidden = true;
+}
+function tune(i){
+  const n = chs.length;
+  if(!n) return;
+  i = ((i % n) + n) % n;
+  if(i !== cur) prevIdx = cur;
+  cur = i;
+  store.set("zaptv.last", i);
+  const c = chs[i];
+  $("i-n").textContent = String(i + 1).padStart(2, "0");
+  $("i-t").textContent = c.name;
+  $("i-c").textContent = c.cat || "";
+  aura(c.name);
+  markCurrent();
+  showOsd(i);
+  noiseOn(650);
+  clearTimeout(loadT);
+  player.hidden = true;
+  $("smsg").hidden = true;
+  const mine = ++tuneSeq;
+  loadT = setTimeout(async () => {
+    try{
+      const id = c.id || (c.handle ? await resolveHandle(c.handle) : "");
+      if(mine !== tuneSeq) return;
+      player.src = srcOf(c, id); player.hidden = false;
+    }catch(e){
+      if(mine !== tuneSeq) return;
+      const next = ["Pular canal", () => tune(cur + 1)];
+      if(e.code === "nokey") stageMsg("Para ativar canais por @nome, o ZapTV precisa da sua chave do YouTube (ela só traduz o @nome em ID, uma vez por canal).", [["Colocar chave", openSheet, true], next]);
+      else if(e.code === "notfound") stageMsg("Não achei " + c.handle + " no YouTube. Remova o canal ou troque pelo link dele.", [next]);
+      else if(e.code === "quotaExceeded") stageMsg("A cota diária da chave acabou. Volte amanhã ou use canais já resolvidos.", [next]);
+      else if(e instanceof TypeError) stageMsg("Sem conexão com o YouTube. No preview do Claude a rede externa é bloqueada: abra o arquivo no navegador.", [next]);
+      else stageMsg("Não consegui abrir este canal: " + e.message, [next]);
+    }
+  }, 450);
+}
+function pick(i){ if(i !== cur) tune(i); enter(); }
+
+/* Tela cheia: clicar no fundo ou no nome do canal */
+function showHud(){
+  document.body.classList.add("hud-on");
+  clearTimeout(hudT);
+  hudT = setTimeout(() => document.body.classList.remove("hud-on"), 3200);
+}
+function enter(){
+  if(immersive) return;
+  immersive = true;
+  document.body.classList.add("immersive");
+  try{ const p = $("v-canais").requestFullscreen && $("v-canais").requestFullscreen({navigationUI: "hide"}); if(p && p.catch) p.catch(() => {}); }catch(e){}
+  setMuted(false);
+  showHud();
+}
+function exit(){
+  if(!immersive) return;
+  immersive = false;
+  document.body.classList.remove("immersive", "hud-on");
+  if(document.fullscreenElement){ try{ document.exitFullscreen().catch(() => {}); }catch(e){} }
+  setMuted(true);
+}
+document.addEventListener("fullscreenchange", () => { if(!document.fullscreenElement && immersive) exit(); });
+player.addEventListener("load", () => { if(!muted) setTimeout(() => { ytCmd("unMute"); ytCmd("setVolume", [100]); }, 900); });
+$("bgtap").addEventListener("click", () => { immersive ? showHud() : enter(); });
+$("v-canais").addEventListener("pointermove", () => { if(immersive) showHud(); });
+for(const [id, fn] of [["prev", () => tune(cur - 1)], ["next", () => tune(cur + 1)], ["hprev", () => { tune(cur - 1); showHud(); }],
+  ["hnext", () => { tune(cur + 1); showHud(); }], ["hexit", exit], ["hmute", () => { setMuted(!muted); showHud(); }]]) $(id).addEventListener("click", fn);
+
+function startPreview(){ if(cur >= 0) return; tune(Math.min(Number(store.get("zaptv.last", 0)) || 0, chs.length - 1)); }
+function stopPreview(){
+  exit();
+  tuneSeq++; clearTimeout(loadT);
+  player.src = "about:blank"; player.hidden = true;
+  $("smsg").hidden = true; noise.style.display = "none"; osd.classList.remove("on");
+  cur = -1;
+}
+function removeCh(i){
+  chs.splice(i, 1);
+  if(!chs.length) chs = DEFAULTS.map(c => ({...c}));
+  saveChs();
+  if(i === cur){ cur = -1; renderRail(); tune(Math.min(i, chs.length - 1)); return; }
+  if(i < cur) cur--;
+  renderRail();
+}
+
+/* ---------- Filmes ---------- */
+const YT_KEY = "zaptv.ytkey";
+const CATS = [
+  ["Em alta", "filme completo dublado"], ["Dublado", "filme completo dublado em português"],
+  ["Legendado", "filme completo legendado"], ["Nacionais", "filme brasileiro completo"],
+  ["Comédia", "comédia filme completo dublado"], ["Ação", "ação filme completo dublado"],
+  ["Terror", "terror filme completo dublado"], ["Ficção científica", "ficção científica filme completo"],
+  ["Faroeste", "faroeste filme completo dublado"], ["Clássicos", "clássico filme completo"],
+  ["Infantil", "filme infantil completo dublado"], ["Documentário", "documentário completo"]
+];
+const PUBLIC_DOMAIN = [
+  {title: "A Noite dos Mortos-Vivos (1968)", id: "night_of_the_living_dead"},
+  {title: "Plan 9 from Outer Space (1959)", id: "Plan_9_from_Outer_Space_1959"},
+  {title: "His Girl Friday (1940)", id: "his_girl_friday"}
+];
+let fState = {q: "", token: "", loading: false, started: false};
+
+function card(item){
+  const n = hash(item.title) % 360;
+  const th = h("div", {class: "thumb", style: `--g1:hsl(${n} 55% 32%);--g2:hsl(${(n + 60) % 360} 55% 18%)`});
+  if(item.img){
+    const img = h("img", {src: item.img, alt: "", loading: "lazy"});
+    img.addEventListener("error", () => img.remove());
+    th.append(img);
+  }
+  if(item.tag) th.append(h("span", {class: "tag"}, item.tag));
+  const pl = h("span", {class: "pl"});
+  pl.innerHTML = '<svg class="i" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><path d="M8 5.5v13l11-6.5z"/></svg>';
+  th.append(pl);
+  return h("button", {class: "card", onclick: () => openTheater(item)}, th,
+    h("span", {class: "tt"}, item.title), h("span", {class: "ch"}, item.sub || ""));
+}
+function renderPD(){
+  const pd = $("pd");
+  pd.textContent = "";
+  PUBLIC_DOMAIN.forEach(f => pd.append(card({
+    title: f.title, sub: "Internet Archive", tag: "Domínio público",
+    img: "https://archive.org/services/img/" + f.id,
+    src: "https://archive.org/embed/" + f.id
+  })));
+}
+function setStatus(msg, err){ const s = $("status"); s.textContent = msg || ""; s.className = "status" + (err ? " err" : ""); }
+
+async function ytSearch(q, token, asMovie){
+  const key = store.get(YT_KEY, "");
+  const p = new URLSearchParams({part: "snippet", type: "video", videoEmbeddable: "true", videoDuration: "long",
+    maxResults: "24", regionCode: "BR", relevanceLanguage: "pt", safeSearch: "moderate", q, key});
+  if(asMovie) p.set("videoType", "movie");
+  if(token) p.set("pageToken", token);
+  const r = await fetch("https://www.googleapis.com/youtube/v3/search?" + p);
+  const j = await r.json();
+  if(!r.ok){
+    const reason = j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason;
+    const e = new Error(reason || String(r.status)); e.reason = reason; throw e;
+  }
+  return j;
+}
+async function runSearch(q, more){
+  if(!store.get(YT_KEY, "")){ $("setup").hidden = false; setStatus(""); return; }
+  $("setup").hidden = true;
+  if(fState.loading) return;
+  fState.loading = true;
+  if(!more){ $("grid").textContent = ""; fState.token = ""; fState.q = q; }
+  setStatus("Buscando…");
+  try{
+    let j = await ytSearch(q, more ? fState.token : "", true);
+    if(!more && !(j.items || []).length) j = await ytSearch(q, "", false);
+    const items = j.items || [];
+    fState.token = j.nextPageToken || "";
+    items.forEach(v => $("grid").append(card({
+      title: decode(v.snippet.title), sub: decode(v.snippet.channelTitle),
+      img: v.snippet.thumbnails && (v.snippet.thumbnails.high || v.snippet.thumbnails.medium || {}).url,
+      src: "https://www.youtube.com/embed/" + v.id.videoId + "?autoplay=1&rel=0",
+      href: "https://www.youtube.com/watch?v=" + v.id.videoId
+    })));
+    $("more").hidden = !fState.token;
+    setStatus(items.length || more ? "" : "Nada encontrado. Tente outras palavras, como o nome do filme.");
+  }catch(e){
+    $("more").hidden = true;
+    if(e.reason === "quotaExceeded") setStatus("A cota diária da sua chave acabou (cerca de 100 buscas por dia). Volte amanhã.", true);
+    else if(e.reason === "keyInvalid" || e.reason === "badRequest") setStatus("O YouTube recusou a chave. Confira se ela foi colada inteira e se a YouTube Data API v3 está ativa.", true);
+    else if(e instanceof TypeError) setStatus("Não consegui falar com o YouTube. Se você está no preview do Claude, a rede externa é bloqueada: abra o arquivo no navegador.", true);
+    else setStatus("Erro na busca: " + e.message, true);
+  }
+  fState.loading = false;
+}
+function renderChips(){
+  const box = $("chips");
+  CATS.forEach(([label, q], i) => box.append(h("button", {class: "chip", "aria-pressed": "false", type: "button", onclick: ev => {
+    box.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", "false"));
+    ev.currentTarget.setAttribute("aria-pressed", "true");
+    $("q").value = "";
+    runSearch(q, false);
+  }}, label)));
+}
+function initFilmes(){
+  if(fState.started) return;
+  fState.started = true;
+  const first = $("chips").firstChild;
+  if(first) first.click();
+}
+$("sform").addEventListener("submit", e => {
+  e.preventDefault();
+  const q = $("q").value.trim();
+  if(!q) return;
+  $("chips").querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", "false"));
+  runSearch(q + " filme completo", false);
+});
+$("more").addEventListener("click", () => runSearch(fState.q, true));
+$("setup-btn").addEventListener("click", openSheet);
+
+/* ---------- Teatro ---------- */
+function openTheater(item){
+  $("th-t").textContent = item.title;
+  $("th-s").textContent = item.sub || "";
+  const a = $("th-yt");
+  if(item.href){ a.href = item.href; a.hidden = false; } else a.hidden = true;
+  $("th-frame").src = item.src;
+  $("theater").hidden = false;
+  document.body.classList.add("lock");
+  aura(item.title);
+  $("th-x").focus();
+}
+function closeTheater(){
+  $("th-frame").src = "about:blank";
+  $("theater").hidden = true;
+  document.body.classList.remove("lock");
+}
+$("th-x").addEventListener("click", closeTheater);
+
+/* ---------- Ajustes ---------- */
+function openSheet(){ $("sheet").hidden = false; $("key").focus(); }
+function closeSheet(){ $("sheet").hidden = true; }
+$("open-sheet").addEventListener("click", openSheet);
+$("sheet-x").addEventListener("click", closeSheet);
+$("sheet").addEventListener("click", e => { if(e.target === $("sheet")) closeSheet(); });
+$("kform").addEventListener("submit", e => {
+  e.preventDefault();
+  const k = $("key").value.trim();
+  if(!k){ $("kmsg").textContent = "Cole a chave antes de salvar."; return; }
+  store.set(YT_KEY, k);
+  $("key").value = "";
+  $("kmsg").textContent = "Chave salva neste navegador.";
+  closeSheet();
+  if(tab === "filmes"){ fState.started = false; initFilmes(); }
+});
+$("cform").addEventListener("submit", e => {
+  e.preventDefault();
+  const p = parseLink($("clink").value), name = $("cname").value.trim(), m = $("cmsg");
+  if(!p){
+    m.textContent = "Não reconheci. Use um @canal, um link do YouTube, um ID UC… ou um link do archive.org.";
+    return;
+  }
+  chs.push({name: name || "Canal " + (chs.length + 1), ...p});
+  saveChs(); renderRail();
+  m.textContent = "Canal " + chs.length + " adicionado.";
+  $("cname").value = ""; $("clink").value = "";
+});
+$("reset").addEventListener("click", () => {
+  chs = DEFAULTS.map(c => ({...c})); saveChs();
+  cur = -1; renderRail();
+  if(tab === "canais") tune(0);
+});
+
+/* ---------- Teclado ---------- */
+document.addEventListener("keydown", e => {
+  if(e.key === "Escape"){
+    if(!$("theater").hidden) closeTheater();
+    else if(!$("sheet").hidden) closeSheet();
+    else if(immersive) exit();
+    return;
+  }
+  const t = e.target;
+  if(t && /INPUT|TEXTAREA/.test(t.tagName)) return;
+  if(e.ctrlKey || e.metaKey || e.altKey) return;
+  if(tab !== "canais" || !$("theater").hidden || !$("sheet").hidden) return;
+  const k = e.key;
+  if(k === "ArrowUp" || k === "PageUp"){ e.preventDefault(); tune(cur - 1); if(immersive) showHud(); }
+  else if(k === "ArrowDown" || k === "PageDown"){ e.preventDefault(); tune(cur + 1); if(immersive) showHud(); }
+  else if(k === "Enter"){ if(buf) commitBuf(); else if(!immersive && !(t && t.tagName === "BUTTON")) enter(); }
+  else if(k === "f" || k === "F") immersive ? exit() : enter();
+  else if(k === "m" || k === "M") setMuted(!muted);
+  else if(k === "l" || k === "L"){ if(prevIdx >= 0) tune(prevIdx); }
+  else if(/^[0-9]$/.test(k)){
+    buf = (buf + k).slice(-3);
+    osd.textContent = buf; osd.classList.add("on");
+    clearTimeout(bufT); bufT = setTimeout(commitBuf, 1600);
+  }
+});
+function commitBuf(){
+  clearTimeout(bufT);
+  const n = parseInt(buf, 10); buf = "";
+  if(n >= 1 && n <= chs.length) tune(n - 1); else osd.classList.remove("on");
+}
+
+/* ---------- Início ---------- */
+if(self.claude){
+  $("note").hidden = false;
+  $("note-x").addEventListener("click", () => { $("note").hidden = true; });
+}
+aura("zaptv");
+renderChips(); renderPD(); renderRail(); startPreview();
+
+/* App instalável: registra o service worker só em http(s) */
+if("serviceWorker" in navigator && /^https?:$/.test(location.protocol)){
+  addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+}
+</script>
+</body>
+</html>
