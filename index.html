@@ -419,15 +419,16 @@ async function resolveHandle(handle){
 /* Acha a transmissão ao vivo que pode ser exibida aqui (a API só devolve vídeos que permitem embed) */
 async function findLive(uc, force){
   const key = store.get(YT_KEY, "");
-  if(!key) return "";
+  if(!key){ const e = new Error("nokey"); e.code = "nokey"; throw e; }
   const cache = store.get(LIVE_KEY, {}), hit = cache[uc];
   if(!force && hit && Date.now() - hit.t < 3600e3) return hit.v;
-  let r, j;
-  try{
-    r = await fetch("https://www.googleapis.com/youtube/v3/search?" + new URLSearchParams({part: "id", channelId: uc, eventType: "live", type: "video", videoEmbeddable: "true", maxResults: "1", key}));
-    j = await r.json();
-  }catch(e){ return ""; }
-  if(!r.ok) return "";
+  const r = await fetch("https://www.googleapis.com/youtube/v3/search?" + new URLSearchParams({part: "id", channelId: uc, eventType: "live", type: "video", videoEmbeddable: "true", maxResults: "1", key}));
+  const j = await r.json();
+  if(!r.ok){
+    const e = new Error((j.error && j.error.message) || String(r.status));
+    e.code = j.error && j.error.errors && j.error.errors[0] && j.error.errors[0].reason;
+    throw e;
+  }
   const v = j.items && j.items[0] && j.items[0].id && j.items[0].id.videoId;
   if(!v){ const e = new Error("nolive"); e.code = "nolive"; throw e; }
   cache[uc] = {v, t: Date.now()}; store.set(LIVE_KEY, cache);
@@ -561,6 +562,7 @@ function tune(i, force){
       else if(e.code === "notfound") stageMsg("Não achei " + c.handle + " no YouTube. Remova o canal ou troque pelo link dele.", [next]);
       else if(e.code === "nolive") stageMsg(c.name + " não tem transmissão ao vivo que possa ser exibida aqui agora. Ele pode estar fora do ar ou ter bloqueado a exibição fora do YouTube.", [openYt, next]);
       else if(e.code === "quotaExceeded") stageMsg("A cota diária da chave acabou. Volte amanhã.", [next]);
+      else if(["keyInvalid", "accessNotConfigured", "ipRefererBlocked", "forbidden", "badRequest"].includes(e.code)) stageMsg("O YouTube recusou a chave (" + e.code + "). Confira se a YouTube Data API v3 está ativada no projeto e se a chave não está restrita a outro site (se restringir, libere jf-coderz.github.io).", [["Abrir ajustes", openSheet, true], next]);
       else if(e instanceof TypeError) stageMsg("Sem conexão com o YouTube. No preview do Claude a rede externa é bloqueada: abra o arquivo no navegador.", [next]);
       else stageMsg("Não consegui abrir este canal: " + e.message, [next]);
     }
